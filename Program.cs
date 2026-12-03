@@ -1,22 +1,35 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using System.Windows.Forms;
+using System.Data.Common;
+using System.Globalization;
+using Auto67.Data;
+using Auto67.Forms;
+using Microsoft.EntityFrameworkCore;
 
-namespace Auto67
+namespace Auto67;
+
+internal static class Program
 {
-    internal static class Program
+    [STAThread]
+    private static void Main()
     {
-        /// <summary>
-        /// The main entry point for the application.
-        /// </summary>
-        [STAThread]
-        static void Main()
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("et-EE");
+        ApplicationConfiguration.Initialize();
+
+        MainForm form;
+        try
         {
-            Application.EnableVisualStyles();
-            Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new Form1());
+            using (var db = new AutoDbContext())
+                db.Database.Migrate();
+
+            form = new MainForm(new AutoRegistry(() => new AutoDbContext()));
         }
+        catch (Exception ex) when (ex is DbException or InvalidOperationException)
+        {
+            MessageBox.Show(
+                $"Andmebaasi avamine ebaõnnestus. Kontrolli, et SQL Server Express LocalDB oleks paigaldatud ja ühendus toimiks.\n\n{ex.Message}",
+                "Autod ja Omanikud", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return;
+        }
+
+        Application.Run(form);
     }
 }
