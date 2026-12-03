@@ -9,20 +9,14 @@ namespace Auto67.Forms;
 internal sealed class PortalForm : Form
 {
     private readonly AutoRegistry registry;
-    private readonly AccountService accounts;
     private readonly Bitmap workshopPhoto;
-    private readonly Button signIn;
-    private readonly Button register;
+    private readonly AccountSession session;
     private readonly Label accountStatus;
-    private readonly Button adminAccess;
-    private bool hasAdministrator;
-    private AccountSession? session;
 
-    internal PortalForm(AutoRegistry registry, AccountService accounts)
+    internal PortalForm(AutoRegistry registry, AccountSession session)
     {
         this.registry = registry;
-        this.accounts = accounts;
-        hasAdministrator = accounts.HasAdministrator();
+        this.session = session;
         workshopPhoto = LoadPhoto();
 
         Text = "Auto67 · Autoteenindus";
@@ -33,11 +27,7 @@ internal sealed class PortalForm : Form
         Size = new Size(1230, 800);
         BackColor = WorkshopUi.Canvas;
 
-        signIn = WorkshopUi.Button("Logi sisse", ToggleSignIn, primary: true);
-        register = WorkshopUi.Button("Registreeru", () => Authenticate(AccountAction.Register));
-        accountStatus = WorkshopUi.Label("");
-        adminAccess = WorkshopUi.Button("Halduspaneel", OpenAdministration);
-        adminAccess.Margin = Padding.Empty;
+        accountStatus = WorkshopUi.Label($"Kliendikonto · {session.DisplayName}");
 
         var layout = new TableLayoutPanel
         {
@@ -53,7 +43,6 @@ internal sealed class PortalForm : Form
         layout.Controls.Add(BuildLinks(), 0, 2);
         layout.Controls.Add(BuildFooter(), 0, 3);
         Controls.Add(layout);
-        UpdateAccess();
     }
 
     private Control BuildNavigation()
@@ -70,7 +59,7 @@ internal sealed class PortalForm : Form
         links.Controls.AddRange([
             WorkshopUi.Button("Hinnakiri", OpenPriceList),
             WorkshopUi.Button("Hooldusajalugu", OpenHistory),
-            register, signIn
+            WorkshopUi.Button("Logi välja", () => DialogResult = DialogResult.Retry)
         ]);
         nav.Controls.AddRange([brand, links]);
         return nav;
@@ -135,11 +124,20 @@ internal sealed class PortalForm : Form
         for (var index = 0; index < 3; index++)
             section.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
 
-        section.Controls.Add(LinkCard("Teenused ja hinnad", "Vaata töökoja hinnakirja.",
-            WorkshopUi.Button("Ava hinnakiri", OpenPriceList)), 0, 0);
-        section.Controls.Add(LinkCard("Minu hooldusajalugu", "Vaata oma autode hoolduskirjeid.",
-            WorkshopUi.Button("Vaata ajalugu", OpenHistory)), 1, 0);
-        section.Controls.Add(LinkCard("Töökoja haldus", "Omanike, autode ja teenuste register.", adminAccess), 2, 0);
+        var services = registry.ReadPriceList().Take(3).ToList();
+        if (services.Count == 0)
+        {
+            var empty = WorkshopUi.Label("Teenuste hinnakiri on koostamisel.", 14);
+            empty.Anchor = AnchorStyles.Left;
+            section.Controls.Add(empty);
+            section.SetColumnSpan(empty, 3);
+        }
+        for (var index = 0; index < services.Count; index++)
+        {
+            var service = services[index];
+            section.Controls.Add(LinkCard(service.Name, service.Price.ToString("C2"),
+                WorkshopUi.Button("Vaata hinnakirja", OpenPriceList)), index, 0);
+        }
         return section;
     }
 
@@ -176,59 +174,6 @@ internal sealed class PortalForm : Form
         return accountStatus;
     }
 
-    private void ToggleSignIn()
-    {
-        if (session is null)
-            Authenticate(AccountAction.SignIn);
-        else
-        {
-            session = null;
-            UpdateAccess();
-        }
-    }
-
-    private bool Authenticate(AccountAction action, bool adminOnly = false)
-    {
-        var result = AccountDialog.Show(this, accounts, action, adminOnly);
-        if (result is null)
-            return false;
-
-        session = result;
-        if (result.IsAdministrator)
-            hasAdministrator = true;
-        UpdateAccess();
-        return true;
-    }
-
-    private void UpdateAccess()
-    {
-        signIn.Text = session is null ? "Logi sisse" : "Logi välja";
-        register.Visible = session is null;
-        adminAccess.Text = hasAdministrator ? "Ava halduspaneel" : "Loo administraator";
-        accountStatus.Text = session is null
-            ? "Hooldusajaloo vaatamiseks logi sisse."
-            : $"Sisse logitud · {session.DisplayName} ({(session.IsAdministrator ? "administraator" : "klient")})";
-    }
-
-    private void OpenAdministration() => ShowDatabaseView(() =>
-    {
-        if (!hasAdministrator)
-        {
-            hasAdministrator = accounts.HasAdministrator();
-            UpdateAccess();
-        }
-
-        if (session?.IsAdministrator != true &&
-            !Authenticate(hasAdministrator ? AccountAction.SignIn : AccountAction.SetUpAdministrator, adminOnly: true))
-            return;
-
-        if (session is { IsAdministrator: true } administrator)
-        {
-            using var dashboard = new MainForm(registry, administrator.DisplayName);
-            dashboard.ShowDialog(this);
-        }
-    });
-
     private void OpenPriceList() => ShowDatabaseView(() =>
         ShowList("Teenused ja hinnad", "Hinnakirjas pole veel teenuseid.", registry.ReadPriceList(),
             WorkshopUi.Column(nameof(Service.Name), "Teenus", 150),
@@ -236,17 +181,9 @@ internal sealed class PortalForm : Form
 
     private void OpenHistory()
     {
-        if (session is null && !Authenticate(AccountAction.SignIn))
-            return;
-        if (session is not { IsAdministrator: false } customer)
-        {
-            OpenAdministration();
-            return;
-        }
-
         ShowDatabaseView(() =>
         {
-            var history = registry.ReadCustomerHistory(customer.Id).Select(item => new HistoryRow(
+            var history = registry.ReadCustomerHistory(session.Id).Select(item => new HistoryRow(
                 item.DateOfService, item.Car.RegistrationNumber, item.Service.Name, item.Mileage)).ToList();
             ShowList("Minu hooldusajalugu", "Sinu autode hooldusajalugu on praegu tühi.", history,
                 WorkshopUi.Column(nameof(HistoryRow.Date), "Kuupäev", 80, "dd.MM.yyyy"),

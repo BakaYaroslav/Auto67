@@ -4,11 +4,23 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Auto67.Forms;
 
-internal enum AccountAction { SignIn, Register, SetUpAdministrator }
+internal enum AccountAction { SignIn, Register }
 
 internal static class AccountDialog
 {
-    internal static AccountSession? Show(Form parent, AccountService accounts, AccountAction action, bool adminOnly = false)
+    internal static AccountSession? Show(AccountService accounts)
+    {
+        var action = AccountAction.Register;
+        while (true)
+        {
+            var result = ShowPage(accounts, action, out var session);
+            if (result != DialogResult.Retry)
+                return result == DialogResult.OK ? session : null;
+            action = action == AccountAction.Register ? AccountAction.SignIn : AccountAction.Register;
+        }
+    }
+
+    private static DialogResult ShowPage(AccountService accounts, AccountAction action, out AccountSession? result)
     {
         using var email = RecordEditor.TextField(254, null);
         using var password = RecordEditor.TextField(128, null);
@@ -18,12 +30,7 @@ internal static class AccountDialog
         using var confirmation = RecordEditor.TextField(128, null);
         confirmation.UseSystemPasswordChar = true;
 
-        var title = action switch
-        {
-            AccountAction.Register => "Loo kliendikonto",
-            AccountAction.SetUpAdministrator => "Loo administraatori konto",
-            _ => adminOnly ? "Administraatori sisselogimine" : "Logi sisse"
-        };
+        var title = action == AccountAction.Register ? "Auto67 · Loo kliendikonto" : "Auto67 · Logi sisse";
 
         var fields = new List<(string, Control)>();
         if (action != AccountAction.SignIn)
@@ -38,8 +45,10 @@ internal static class AccountDialog
         using var editor = new RecordEditor(title, fields.ToArray());
         var actionText = action == AccountAction.SignIn ? "Logi sisse" : "Loo konto";
         editor.SetSubmitText(actionText);
-        if (action == AccountAction.SignIn && !adminOnly)
-            editor.AddAction("Loo kliendikonto", () => editor.DialogResult = DialogResult.Retry);
+        editor.StartPosition = FormStartPosition.CenterScreen;
+        editor.ShowInTaskbar = true;
+        editor.AddAction(action == AccountAction.Register ? "Logi sisse" : "Registreeru",
+            () => editor.DialogResult = DialogResult.Retry);
         AccountSession? session = null;
         editor.SaveRequested += () =>
         {
@@ -54,16 +63,11 @@ internal static class AccountDialog
                 session = action switch
                 {
                     AccountAction.Register => accounts.RegisterCustomer(name.Text, email.Text, phone.Text, password.Text),
-                    AccountAction.SetUpAdministrator => accounts.CreateAdministrator(name.Text, email.Text, password.Text),
                     _ => accounts.SignIn(email.Text, password.Text)
                 };
                 if (session is null)
                 {
                     editor.ShowError("E-posti aadress või parool on vale.");
-                }
-                else if (adminOnly && !session.IsAdministrator)
-                {
-                    editor.ShowError("Selle konto kaudu halduspaneeli ei pääse.");
                 }
                 else
                 {
@@ -87,11 +91,8 @@ internal static class AccountDialog
                 editor.ShowError(ex.Message);
             }
         };
-        return editor.ShowDialog(parent) switch
-        {
-            DialogResult.OK => session,
-            DialogResult.Retry => Show(parent, accounts, AccountAction.Register),
-            _ => null
-        };
+        var dialogResult = editor.ShowDialog();
+        result = session;
+        return dialogResult;
     }
 }

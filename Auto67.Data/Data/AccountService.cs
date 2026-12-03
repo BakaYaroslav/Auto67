@@ -11,23 +11,6 @@ public sealed class AccountService(Func<AutoDbContext> openContext)
 {
     private const int PasswordIterations = 600_000;
 
-    public bool HasAdministrator()
-    {
-        using var db = openContext();
-        return db.Accounts.Any(account => account.IsAdministrator);
-    }
-
-    public AccountSession CreateAdministrator(string name, string email, string password)
-    {
-        using var db = openContext();
-        if (db.Accounts.Any(account => account.IsAdministrator))
-            throw new InvalidOperationException("Administraatori konto on juba loodud.");
-
-        var account = NewAccount(name, email, password);
-        account.IsAdministrator = true;
-        return SaveAccount(db, account);
-    }
-
     public AccountSession RegisterCustomer(string name, string email, string phone, string password)
     {
         using var db = openContext();

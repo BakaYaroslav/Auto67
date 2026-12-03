@@ -172,7 +172,7 @@ internal sealed class MainForm : Form
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.AutoEllipsis = true;
         var refresh = WorkshopUi.Button("Värskenda", () => Reload("Andmeid värskendati."));
-        var back = WorkshopUi.Button("Tagasi avalehele", Close);
+        var back = WorkshopUi.Button("Logi välja", () => DialogResult = DialogResult.Retry);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
         actions.Controls.AddRange([refresh, back]);
         panel.Controls.Add(status);

@@ -72,13 +72,17 @@ var accounts = new AccountService(() => new AutoDbContext(options));
 var customerPassword = NewTestPassword();
 var administratorPassword = NewTestPassword();
 var differentPassword = NewTestPassword();
-Require(!accounts.HasAdministrator(), "A fresh database has no administrator");
 var client = accounts.RegisterCustomer("Kati Klient", " kati@example.test ", "555 4000", customerPassword);
-Require(!client.IsAdministrator && !accounts.HasAdministrator(), "Customer registration must not grant admin access");
-var admin = accounts.CreateAdministrator("Auto Admin", "admin@example.test", administratorPassword);
-Require(admin.IsAdministrator && accounts.HasAdministrator(), "Administrator setup after customer registration");
-ExpectRejected(() => accounts.CreateAdministrator("Another Admin", "other@example.test", differentPassword));
-Require(accounts.SignIn(" ADMIN@example.test ", administratorPassword) == admin, "Case-insensitive administrator sign-in");
+var ownerAccount = accounts.RegisterCustomer("Auto Admin", "admin@example.test", "555 1000", administratorPassword);
+Require(!client.IsAdministrator && !ownerAccount.IsAdministrator, "Every public registration creates a customer");
+using (var context = new AutoDbContext(options))
+{
+    var authorizedOwner = context.Accounts.Single(account => account.Id == ownerAccount.Id);
+    authorizedOwner.IsAdministrator = true;
+    context.SaveChanges();
+}
+Require(accounts.SignIn(" ADMIN@example.test ", administratorPassword) is { IsAdministrator: true },
+    "A separately provisioned administrator can sign in");
 Require(accounts.SignIn("kati@example.test", differentPassword) is null, "Reject an invalid password");
 Require(accounts.SignIn("unknown@example.test", customerPassword) is null, "Reject an unknown account");
 ExpectRejected(() => accounts.RegisterCustomer("Duplicate", "KATI@example.test", "555 9999", customerPassword));
@@ -108,7 +112,7 @@ using (var context = new AutoDbContext(options))
 }
 
 var customerRegistry = registry.Read();
-Require(customerRegistry.Owners.Count == 2, "A failed sign-up must not create an owner");
+Require(customerRegistry.Owners.Count == 3, "A failed sign-up must not create an owner");
 var kati = customerRegistry.Owners.Single(owner => owner.FullName == "Kati Klient");
 var toni = customerRegistry.Owners.Single(owner => owner.FullName == "Toni Klient");
 registry.SaveCar(null, "Honda", "Civic", "333AAA", kati.Id);

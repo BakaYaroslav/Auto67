@@ -25,9 +25,9 @@ Andmebaasi skeemi uuendab `Update-Database`. Kirjete lisamisel, muutmisel ja kus
 
 ## Kontod ja halduspaneel
 
-- Esimesel käivitusel vali avalehel **Loo administraator**. Loo oma parool ja rakendus avab halduspaneeli. Järgmisel korral vali **Ava halduspaneel** ning logi administraatori e-posti ja parooliga sisse.
-- **Registreeru** loob kliendikonto ja vastava omaniku kirje. Lisa halduspaneelis auto selle omaniku alla, et klient näeks auto hooldusajalugu. Olemasoleva auto saab siduda uue omanikuga auto muutmise vormil.
-- Hinnakiri on nähtav ka sisselogimata. Klient näeb ainult oma autode hooldusajalugu. Rakendus salvestab parooli asemel räsi ja juhusliku soola.
+Rakendus avab esmalt kliendi registreerimise. Olemasoleva konto jaoks vali **Logi sisse**. Kliendile avanevad hinnakiri ja tema autode hooldusajalugu. Administraatorile avaneb otse töökoja halduspaneel. **Logi välja** sulgeb seansi.
+
+Olemasolev administraatori konto töötab ka pärast uuendust. Uue LocalDB paigalduse korral registreerib omanik isikliku konto. Andmebaasi haldaja avab Visual Studio SQL Server Object Exploreris andmebaasi `AutodJaOmanikud`, valib `dbo.Accounts → View Data`, kontrollib omaniku konto ID ja e-posti ning seab selle rea `IsAdministrator` väärtuseks `True`. Õigus rakendub järgmisel sisselogimisel. Tavakasutaja registreerimine annab alati kliendiõigused.
 
 ## Registrid
 

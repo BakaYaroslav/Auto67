@@ -16,13 +16,21 @@ internal static class Program
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("et-EE");
         ApplicationConfiguration.Initialize();
 
-        PortalForm form;
         try
         {
             using (var db = new AutoDbContext())
                 db.Database.Migrate();
 
-            form = new PortalForm(new AutoRegistry(OpenDatabase), new AccountService(OpenDatabase));
+            var accounts = new AccountService(OpenDatabase);
+            var registry = new AutoRegistry(OpenDatabase);
+            while (AccountDialog.Show(accounts) is { } session)
+            {
+                using Form workspace = session.IsAdministrator
+                    ? new MainForm(registry, session.DisplayName)
+                    : new PortalForm(registry, session);
+                if (workspace.ShowDialog() != DialogResult.Retry)
+                    break;
+            }
         }
         catch (Exception ex) when (ex is DbException or InvalidOperationException)
         {
@@ -32,6 +40,5 @@ internal static class Program
             return;
         }
 
-        Application.Run(form);
     }
 }
