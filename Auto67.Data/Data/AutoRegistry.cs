@@ -43,7 +43,7 @@ public sealed class AutoRegistry(Func<AutoDbContext> openContext)
             AccountId = accountId, ServiceName = service.Name, Price = service.Price,
             RegistrationNumber = plate, RequestedDate = requestedDate.Date, Status = BookingStatus.Ootel
         };
-        db.Bookings.Add(booking);
+        db.BookingEmails.Add(new BookingMail { Booking = booking, Status = booking.Status, AvailableUtc = DateTime.UtcNow });
         db.SaveChanges();
         return booking.Id;
     }
@@ -66,9 +66,38 @@ public sealed class AutoRegistry(Func<AutoDbContext> openContext)
         using var db = openContext();
         RequireAdministrator(db, administratorId);
         var status = accept ? BookingStatus.Kinnitatud : BookingStatus.TagasiLukatud;
+        using var transaction = db.Database.BeginTransaction();
         if (db.Bookings.Where(item => item.Id == bookingId && item.Status == BookingStatus.Ootel)
             .ExecuteUpdate(setters => setters.SetProperty(item => item.Status, status)) != 1)
             throw new InvalidOperationException("Taotlus on juba läbi vaadatud.");
+        db.BookingEmails.Add(new BookingMail { BookingId = bookingId, Status = status, AvailableUtc = DateTime.UtcNow });
+        db.SaveChanges();
+        transaction.Commit();
+    }
+
+    public BookingMail? ClaimEmail(int administratorId)
+    {
+        using var db = openContext();
+        RequireAdministrator(db, administratorId);
+        var now = DateTime.UtcNow;
+        var ready = db.BookingEmails.Where(mail => mail.AvailableUtc <= now &&
+            !db.BookingEmails.Any(previous => previous.BookingId == mail.BookingId && previous.Id < mail.Id));
+        var id = ready.OrderBy(mail => mail.Id).Select(mail => (int?)mail.Id).FirstOrDefault();
+        if (id is null)
+            return null;
+        var token = Guid.NewGuid();
+        if (ready.Where(mail => mail.Id == id).ExecuteUpdate(update => update
+            .SetProperty(mail => mail.Claim, token).SetProperty(mail => mail.AvailableUtc, now.AddMinutes(5))) == 0)
+            return null;
+        return db.BookingEmails.Include(mail => mail.Booking).ThenInclude(booking => booking.Account)
+            .Single(mail => mail.Id == id && mail.Claim == token);
+    }
+
+    public void CompleteEmail(int administratorId, int id, Guid claim)
+    {
+        using var db = openContext();
+        RequireAdministrator(db, administratorId);
+        db.BookingEmails.Where(mail => mail.Id == id && mail.Claim == claim).ExecuteDelete();
     }
 
     private static void RequireAdministrator(AutoDbContext db, int accountId)

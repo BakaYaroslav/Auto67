@@ -45,3 +45,10 @@ dotnet run --project Tests/Autod.StorageChecks
 ```
 
 Andmekihi kontroll kasutab mälus töötavat SQLite'i ja kontrollib CRUD-i, seoseid, liitvõtme muutmist, kustutamise reegleid, kontode loomist ning klientide hooldusajaloo eraldatust.
+
+
+## Broneeringute e-post
+
+Administraator avab halduspaneelis **E-posti seaded** ning sisestab SMTP serveri, STARTTLS pordi (tavaliselt 587), saatja aadressi, kasutajanime ja postiteenuse rakenduseparooli. Seaded krüpteeritakse Windows DPAPI-ga praeguse Windowsi kasutaja jaoks ning salvestatakse tema LocalAppData kausta.
+
+Taotluse loomine ja töökoja otsus lisavad kliendi e-posti teavituse andmebaasi järjekorda. Avatud halduspaneel kontrollib järjekorda iga 30 sekundi järel. Ebaõnnestunud saatmist saab uuesti proovida viie minuti pärast. Töökohas kasuta administraatorile eraldi Windowsi kasutajaprofiili.

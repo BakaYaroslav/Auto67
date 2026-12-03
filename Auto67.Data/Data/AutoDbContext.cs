@@ -17,6 +17,7 @@ public sealed class AutoDbContext : DbContext
     public DbSet<Car> Cars => Set<Car>();
     public DbSet<Service> Services => Set<Service>();
     public DbSet<CarService> CarServices => Set<CarService>();
+    public DbSet<BookingMail> BookingEmails => Set<BookingMail>();
     public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Account> Accounts => Set<Account>();
 

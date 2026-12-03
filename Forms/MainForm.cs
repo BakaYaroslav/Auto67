@@ -1,4 +1,7 @@
 using System.Data.Common;
+using Auto67.Mail;
+using System.Security.Cryptography;
+using System.Net.Mail;
 using Auto67.Data;
 using Auto67.Models;
 using Auto67.UI;
@@ -10,6 +13,9 @@ namespace Auto67.Forms;
 internal sealed class MainForm : Form
 {
     private readonly AutoRegistry registry;
+    private readonly System.Windows.Forms.Timer mailTimer = new() { Interval = 30000 };
+    private readonly CancellationTokenSource mailShutdown = new();
+    private bool sendingMail;
     private readonly RegistrySection<OwnerRecord> owners;
     private readonly RegistrySection<CarRow> cars;
     private readonly RegistrySection<Service> services;
@@ -67,8 +73,42 @@ internal sealed class MainForm : Form
         layout.Controls.Add(BuildStatus(administrator), 0, 2);
         Controls.Add(layout);
 
+        mailTimer.Tick += async (_, _) => await DeliverMail(administrator.Id);
+        Shown += async (_, _) => { mailTimer.Start(); await DeliverMail(administrator.Id); };
+        FormClosed += (_, _) => { mailTimer.Dispose(); mailShutdown.Cancel(); mailShutdown.Dispose(); };
         BindSnapshot();
         SetStatus("Andmed on laaditud.");
+    }
+
+    private async Task DeliverMail(int administratorId)
+    {
+        if (sendingMail || IsDisposed)
+            return;
+        sendingMail = true;
+        try
+        {
+            var settings = SmtpSettings.Read();
+            if (settings is null)
+                return;
+            var cancellation = mailShutdown.Token;
+            for (var sent = 0; sent < 10 && !cancellation.IsCancellationRequested; sent++)
+            {
+                var job = registry.ClaimEmail(administratorId);
+                if (job is null)
+                    break;
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+                timeout.CancelAfter(TimeSpan.FromSeconds(30));
+                await settings.Send(job, timeout.Token);
+                registry.CompleteEmail(administratorId, job.Id, job.Claim!.Value);
+            }
+        }
+        catch (Exception ex) when (ex is SmtpException or IOException or CryptographicException or DbException
+            or OperationCanceledException or FormatException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
+        {
+            if (!IsDisposed && !Disposing)
+                SetStatus("E-posti saatmine ebaõnnestus. Kontrolli postiseadeid. Saatmist proovitakse uuesti.", isError: true);
+        }
+        finally { sendingMail = false; }
     }
 
     private Control BuildHeader(string administratorName)
@@ -180,7 +220,13 @@ internal sealed class MainForm : Form
             portal.ShowDialog(this);
         }, primary: true);
         var bookings = WorkshopUi.Button("Broneeringud", () => BookingWindow.Show(this, registry, administrator, workshop: true));
-        actions.Controls.AddRange([bookings, preview, refresh, back]);
+        var mail = WorkshopUi.Button("E-posti seaded", () =>
+        {
+            try { MailSettingsDialog.Show(this); }
+            catch (Exception ex) when (ex is IOException or CryptographicException or UnauthorizedAccessException or System.Text.Json.JsonException)
+            { SetStatus("Postiseadete avamine või salvestamine ebaõnnestus.", isError: true); }
+        });
+        actions.Controls.AddRange([bookings, mail, preview, refresh, back]);
         panel.Controls.Add(status);
         panel.Controls.Add(actions);
         return panel;

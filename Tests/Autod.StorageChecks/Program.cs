@@ -152,6 +152,20 @@ ExpectRejected(() => registry.DecideBooking(ownerAccount.Id, request, false));
 var otherRequest = registry.RequestBooking(secondClient.Id, offered.Id, "456ABC", DateTime.Today.AddDays(2));
 registry.DecideBooking(ownerAccount.Id, otherRequest, false);
 Require(registry.ReadBookings(secondClient.Id, false).Single().Status == Auto67.Models.BookingStatus.TagasiLukatud, "Customer sees workshop rejection");
+ExpectRejected(() => registry.ClaimEmail(client.Id));
+var firstMail = registry.ClaimEmail(ownerAccount.Id)!;
+Require(firstMail.BookingId == request && firstMail.Status == Auto67.Models.BookingStatus.Ootel, "Queue the initial request");
+var separateMail = registry.ClaimEmail(ownerAccount.Id)!;
+Require(separateMail.BookingId == otherRequest, "Keep decisions behind each booking's request notification");
+Require(registry.ClaimEmail(ownerAccount.Id) is null, "Active deliveries cannot be claimed twice");
+registry.CompleteEmail(ownerAccount.Id, firstMail.Id, Guid.NewGuid());
+Require(registry.ClaimEmail(ownerAccount.Id) is null, "A stale claim cannot acknowledge delivery");
+registry.CompleteEmail(ownerAccount.Id, firstMail.Id, firstMail.Claim!.Value);
+var acceptedMail = registry.ClaimEmail(ownerAccount.Id)!;
+Require(acceptedMail.BookingId == request && acceptedMail.Status == Auto67.Models.BookingStatus.Kinnitatud,
+    "Deliver the decision after the request");
+registry.CompleteEmail(ownerAccount.Id, separateMail.Id, separateMail.Claim!.Value);
+Require(registry.ClaimEmail(ownerAccount.Id)!.Status == Auto67.Models.BookingStatus.TagasiLukatud, "Queue a rejection notification");
 Console.WriteLine("Passed CRUD, account setup, password validation, role separation and customer history isolation.");
 
 static string NewTestPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(18));

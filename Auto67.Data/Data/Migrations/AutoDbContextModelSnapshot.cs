@@ -119,6 +119,33 @@ namespace Auto67.Data.Migrations
                     b.ToTable("Bookings");
                 });
 
+            modelBuilder.Entity("Auto67.Models.BookingMail", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("AvailableUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("Claim")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookingId");
+
+                    b.ToTable("BookingEmails");
+                });
+
             modelBuilder.Entity("Auto67.Models.Car", b =>
                 {
                     b.Property<int>("Id")
@@ -240,6 +267,17 @@ namespace Auto67.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("Auto67.Models.BookingMail", b =>
+                {
+                    b.HasOne("Auto67.Models.Booking", "Booking")
+                        .WithMany()
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
                 });
 
             modelBuilder.Entity("Auto67.Models.Car", b =>
