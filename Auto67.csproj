@@ -11,6 +11,9 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="Assets/workshop.jpg" LogicalName="Auto67.WorkshopPhoto" />
+    <EmbeddedResource Include="Assets/car-0.jpg" LogicalName="Auto67.Car0" />
+    <EmbeddedResource Include="Assets/car-1.jpg" LogicalName="Auto67.Car1" />
+    <EmbeddedResource Include="Assets/car-2.jpg" LogicalName="Auto67.Car2" />
     <ProjectReference Include="Auto67.Data/Auto67.Data.csproj" />
   </ItemGroup>
 </Project>

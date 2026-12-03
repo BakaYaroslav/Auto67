@@ -24,12 +24,14 @@ public sealed class AutoDbContext : DbContext
         if (!optionsBuilder.IsConfigured)
         {
             var connection = Environment.GetEnvironmentVariable("AUTOD_CONNECTION_STRING");
-            optionsBuilder.UseSqlServer(string.IsNullOrWhiteSpace(connection) ? LocalDbConnection : connection);
+            optionsBuilder.UseSqlServer(string.IsNullOrWhiteSpace(connection) ? LocalDbConnection : connection)
+                .UseSeeding((context, _) => WorkshopSamples.Import((AutoDbContext)context));
         }
     }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<SampleImport>().Property(item => item.Id).HasMaxLength(60);
         var account = modelBuilder.Entity<Account>();
         account.Property(item => item.Email).HasMaxLength(254).IsRequired();
         account.Property(item => item.DisplayName).HasMaxLength(120).IsRequired();

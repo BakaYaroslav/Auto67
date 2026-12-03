@@ -20,7 +20,7 @@ internal sealed class MainForm : Form
     private readonly Label status = WorkshopUi.Label("");
     private RegistrySnapshot snapshot;
 
-    internal MainForm(AutoRegistry registry, string administratorName)
+    internal MainForm(AutoRegistry registry, AccountSession administrator)
     {
         this.registry = registry;
         snapshot = registry.Read();
@@ -62,9 +62,9 @@ internal sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 128));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
-        layout.Controls.Add(BuildHeader(administratorName), 0, 0);
+        layout.Controls.Add(BuildHeader(administrator.DisplayName), 0, 0);
         layout.Controls.Add(BuildTabs(), 0, 1);
-        layout.Controls.Add(BuildStatus(), 0, 2);
+        layout.Controls.Add(BuildStatus(administrator), 0, 2);
         Controls.Add(layout);
 
         BindSnapshot();
@@ -164,7 +164,7 @@ internal sealed class MainForm : Form
         return page;
     }
 
-    private Control BuildStatus()
+    private Control BuildStatus(AccountSession administrator)
     {
         var panel = new Panel { Dock = DockStyle.Fill, Margin = Padding.Empty, Padding = new Padding(24, 6, 24, 7) };
         status.AutoSize = false;
@@ -174,7 +174,12 @@ internal sealed class MainForm : Form
         var refresh = WorkshopUi.Button("Värskenda", () => Reload("Andmeid värskendati."));
         var back = WorkshopUi.Button("Logi välja", () => DialogResult = DialogResult.Retry);
         var actions = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
-        actions.Controls.AddRange([refresh, back]);
+        var preview = WorkshopUi.Button("Vaata kliendivaadet", () =>
+        {
+            using var portal = new PortalForm(registry, administrator);
+            portal.ShowDialog(this);
+        }, primary: true);
+        actions.Controls.AddRange([preview, refresh, back]);
         panel.Controls.Add(status);
         panel.Controls.Add(actions);
         return panel;

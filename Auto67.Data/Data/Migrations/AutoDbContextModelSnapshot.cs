@@ -22,6 +22,17 @@ namespace Auto67.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Auto67.Data.SampleImport", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SampleImport");
+                });
+
             modelBuilder.Entity("Auto67.Models.Account", b =>
                 {
                     b.Property<int>("Id")

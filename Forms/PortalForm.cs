@@ -27,7 +27,7 @@ internal sealed class PortalForm : Form
         Size = new Size(1230, 800);
         BackColor = WorkshopUi.Canvas;
 
-        accountStatus = WorkshopUi.Label($"Kliendikonto · {session.DisplayName}");
+        accountStatus = WorkshopUi.Label(session.IsAdministrator ? $"Kliendivaate eelvaade · {session.DisplayName}" : $"Kliendikonto · {session.DisplayName}");
 
         var layout = new TableLayoutPanel
         {
@@ -57,12 +57,42 @@ internal sealed class PortalForm : Form
         brand.Location = new Point(34, 15);
         var links = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
         links.Controls.AddRange([
+            WorkshopUi.Button("Autogalerii", OpenGallery),
             WorkshopUi.Button("Hinnakiri", OpenPriceList),
             WorkshopUi.Button("Hooldusajalugu", OpenHistory),
-            WorkshopUi.Button("Logi välja", () => DialogResult = DialogResult.Retry)
+            session.IsAdministrator ? WorkshopUi.Button("Tagasi haldusse", Close)
+                : WorkshopUi.Button("Logi välja", () => DialogResult = DialogResult.Retry)
         ]);
         nav.Controls.AddRange([brand, links]);
         return nav;
+    }
+
+    private void OpenGallery()
+    {
+        using var gallery = new Form
+        {
+            Text = "Auto67 · Näidisautod", StartPosition = FormStartPosition.CenterParent,
+            Size = new Size(920, 460), MinimumSize = new Size(680, 380), Font = Font, BackColor = WorkshopUi.Canvas
+        };
+        using var volvo = LoadPhoto("Auto67.Car0");
+        using var golf = LoadPhoto("Auto67.Car1");
+        using var toyota = LoadPhoto("Auto67.Car2");
+        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Padding = new Padding(16) };
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
+        AddPhoto(0, "Volvo V60", volvo);
+        AddPhoto(1, "Volkswagen Golf", golf);
+        AddPhoto(2, "Toyota Corolla", toyota);
+        gallery.Controls.Add(layout);
+        gallery.ShowDialog(this);
+
+        void AddPhoto(int column, string model, Image photo)
+        {
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
+            layout.Controls.Add(new PictureBox { Dock = DockStyle.Fill, Image = photo,
+                SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = model }, column, 0);
+            layout.Controls.Add(WorkshopUi.Label(model, 14, FontStyle.Bold), column, 1);
+        }
     }
 
     private Control BuildHero()
@@ -236,9 +266,9 @@ internal sealed class PortalForm : Form
         }
     }
 
-    private static Bitmap LoadPhoto()
+    private static Bitmap LoadPhoto(string resource = "Auto67.WorkshopPhoto")
     {
-        using var stream = typeof(PortalForm).Assembly.GetManifestResourceStream("Auto67.WorkshopPhoto")!;
+        using var stream = typeof(PortalForm).Assembly.GetManifestResourceStream(resource)!;
         using var photo = Image.FromStream(stream);
         return new Bitmap(photo);
     }

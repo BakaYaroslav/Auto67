@@ -26,7 +26,7 @@ internal static class Program
             while (AccountDialog.Show(accounts) is { } session)
             {
                 using Form workspace = session.IsAdministrator
-                    ? new MainForm(registry, session.DisplayName)
+                    ? new MainForm(registry, session)
                     : new PortalForm(registry, session);
                 if (workspace.ShowDialog() != DialogResult.Retry)
                     break;

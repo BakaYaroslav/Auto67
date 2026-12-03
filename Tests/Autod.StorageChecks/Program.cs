@@ -129,6 +129,17 @@ Require(registry.ReadCustomerHistory(secondClient.Id).Single().Car.RegistrationN
 registry.DeleteOwner(kati.Id);
 Require(registry.ReadCustomerHistory(client.Id).Count == 0 &&
     accounts.SignIn("kati@example.test", customerPassword) == client, "Owner deletion removes history and preserves account access");
+registry.SaveService(null, "Veermiku kontroll", 51m);
+using (var context = new AutoDbContext(options))
+    WorkshopSamples.Import(context);
+var examples = registry.Read();
+Require(examples.Cars.Count(item => item.RegistrationNumber.StartsWith("DEMO-")) == 3, "Import three example vehicles");
+Require(examples.Maintenance.Count(item => item.Car.RegistrationNumber.StartsWith("DEMO-")) == 6, "Import six service records");
+Require(examples.Services.Single(item => item.Name == "Veermiku kontroll").Price == 51m, "Preserve the existing service price");
+registry.DeleteCar(examples.Cars.Single(item => item.RegistrationNumber == "DEMO-V60").Id);
+using (var context = new AutoDbContext(options))
+    WorkshopSamples.Import(context);
+Require(registry.Read().Cars.Count(item => item.RegistrationNumber.StartsWith("DEMO-")) == 2, "Keep user deletions on restart");
 Console.WriteLine("Passed CRUD, account setup, password validation, role separation and customer history isolation.");
 
 static string NewTestPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(18));
