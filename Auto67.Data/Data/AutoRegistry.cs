@@ -10,6 +10,8 @@ public readonly record struct MaintenanceKey(int CarId, int ServiceId, DateTime 
 
 public sealed record RegistrySnapshot(List<Owner> Owners, List<Car> Cars, List<Service> Services, List<CarService> Maintenance);
 
+public sealed record BookingSummary(int Id, DateTime RequestedDate, string RegistrationNumber, string ServiceName, decimal Price, string Email, BookingStatus Status);
+
 public sealed class AutoRegistry(Func<AutoDbContext> openContext)
 {
     public const decimal MaximumPrice = 9999999999999999.99m;
@@ -27,6 +29,52 @@ public sealed class AutoRegistry(Func<AutoDbContext> openContext)
                 .ThenBy(item => item.Service.Name)
                 .ThenBy(item => item.ServiceId)
                 .ToList());
+    }
+
+    public int RequestBooking(int accountId, int serviceId, string registrationNumber, DateTime requestedDate)
+    {
+        var plate = registrationNumber.Trim().ToUpperInvariant();
+        if (plate.Length is 0 or > 20 || requestedDate.Date < DateTime.Today)
+            throw new ArgumentException("Sisesta registreerimisnumber ja vali tänane või hilisem kuupäev.");
+        using var db = openContext();
+        var service = Find(db.Services, serviceId);
+        var booking = new Booking
+        {
+            AccountId = accountId, ServiceName = service.Name, Price = service.Price,
+            RegistrationNumber = plate, RequestedDate = requestedDate.Date, Status = BookingStatus.Ootel
+        };
+        db.Bookings.Add(booking);
+        db.SaveChanges();
+        return booking.Id;
+    }
+
+    public List<BookingSummary> ReadBookings(int accountId, bool workshop)
+    {
+        using var db = openContext();
+        var query = db.Bookings.AsNoTracking();
+        if (workshop)
+            RequireAdministrator(db, accountId);
+        else
+            query = query.Where(item => item.AccountId == accountId);
+        return query.OrderBy(item => item.Status).ThenBy(item => item.RequestedDate).ThenBy(item => item.Id)
+            .Select(item => new BookingSummary(item.Id, item.RequestedDate, item.RegistrationNumber, item.ServiceName,
+                item.Price, item.Account.Email, item.Status)).ToList();
+    }
+
+    public void DecideBooking(int administratorId, int bookingId, bool accept)
+    {
+        using var db = openContext();
+        RequireAdministrator(db, administratorId);
+        var status = accept ? BookingStatus.Kinnitatud : BookingStatus.TagasiLukatud;
+        if (db.Bookings.Where(item => item.Id == bookingId && item.Status == BookingStatus.Ootel)
+            .ExecuteUpdate(setters => setters.SetProperty(item => item.Status, status)) != 1)
+            throw new InvalidOperationException("Taotlus on juba läbi vaadatud.");
+    }
+
+    private static void RequireAdministrator(AutoDbContext db, int accountId)
+    {
+        if (!db.Accounts.Any(item => item.Id == accountId && item.IsAdministrator))
+            throw new InvalidOperationException("Selleks toiminguks on vaja administraatori õigusi.");
     }
 
     public List<Service> ReadPriceList()

@@ -179,7 +179,8 @@ internal sealed class MainForm : Form
             using var portal = new PortalForm(registry, administrator);
             portal.ShowDialog(this);
         }, primary: true);
-        actions.Controls.AddRange([preview, refresh, back]);
+        var bookings = WorkshopUi.Button("Broneeringud", () => BookingWindow.Show(this, registry, administrator, workshop: true));
+        actions.Controls.AddRange([bookings, preview, refresh, back]);
         panel.Controls.Add(status);
         panel.Controls.Add(actions);
         return panel;

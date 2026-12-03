@@ -140,6 +140,18 @@ registry.DeleteCar(examples.Cars.Single(item => item.RegistrationNumber == "DEMO
 using (var context = new AutoDbContext(options))
     WorkshopSamples.Import(context);
 Require(registry.Read().Cars.Count(item => item.RegistrationNumber.StartsWith("DEMO-")) == 2, "Keep user deletions on restart");
+var offered = registry.ReadPriceList().First();
+var request = registry.RequestBooking(client.Id, offered.Id, " 123xyz ", DateTime.Today.AddDays(1));
+Require(registry.ReadBookings(client.Id, false).Single().RegistrationNumber == "123XYZ", "Customer can submit a request without a linked car");
+Require(registry.ReadBookings(secondClient.Id, false).Count == 0, "Other customers cannot see a booking");
+ExpectRejected(() => registry.DecideBooking(client.Id, request, true));
+ExpectRejected(() => registry.ReadBookings(client.Id, true));
+registry.DecideBooking(ownerAccount.Id, request, true);
+Require(registry.ReadBookings(client.Id, false).Single().Status == Auto67.Models.BookingStatus.Kinnitatud, "Customer sees workshop confirmation");
+ExpectRejected(() => registry.DecideBooking(ownerAccount.Id, request, false));
+var otherRequest = registry.RequestBooking(secondClient.Id, offered.Id, "456ABC", DateTime.Today.AddDays(2));
+registry.DecideBooking(ownerAccount.Id, otherRequest, false);
+Require(registry.ReadBookings(secondClient.Id, false).Single().Status == Auto67.Models.BookingStatus.TagasiLukatud, "Customer sees workshop rejection");
 Console.WriteLine("Passed CRUD, account setup, password validation, role separation and customer history isolation.");
 
 static string NewTestPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(18));

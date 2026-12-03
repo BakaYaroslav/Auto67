@@ -57,7 +57,7 @@ internal sealed class PortalForm : Form
         brand.Location = new Point(34, 15);
         var links = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
         links.Controls.AddRange([
-            WorkshopUi.Button("Autogalerii", OpenGallery),
+            WorkshopUi.Button("Minu broneeringud", () => BookingWindow.Show(this, registry, session, workshop: false)),
             WorkshopUi.Button("Hinnakiri", OpenPriceList),
             WorkshopUi.Button("Hooldusajalugu", OpenHistory),
             session.IsAdministrator ? WorkshopUi.Button("Tagasi haldusse", Close)
@@ -67,33 +67,43 @@ internal sealed class PortalForm : Form
         return nav;
     }
 
-    private void OpenGallery()
+    private void Book(int? selectedService = null) => ShowDatabaseView(() =>
     {
-        using var gallery = new Form
+        var services = registry.ReadPriceList();
+        if (services.Count == 0)
         {
-            Text = "Auto67 · Näidisautod", StartPosition = FormStartPosition.CenterParent,
-            Size = new Size(920, 460), MinimumSize = new Size(680, 380), Font = Font, BackColor = WorkshopUi.Canvas
-        };
-        using var volvo = LoadPhoto("Auto67.Car0");
-        using var golf = LoadPhoto("Auto67.Car1");
-        using var toyota = LoadPhoto("Auto67.Car2");
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 3, RowCount = 2, Padding = new Padding(16) };
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 44));
-        AddPhoto(0, "Volvo V60", volvo);
-        AddPhoto(1, "Volkswagen Golf", golf);
-        AddPhoto(2, "Toyota Corolla", toyota);
-        gallery.Controls.Add(layout);
-        gallery.ShowDialog(this);
-
-        void AddPhoto(int column, string model, Image photo)
-        {
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100f / 3));
-            layout.Controls.Add(new PictureBox { Dock = DockStyle.Fill, Image = photo,
-                SizeMode = PictureBoxSizeMode.Zoom, AccessibleName = model }, column, 0);
-            layout.Controls.Add(WorkshopUi.Label(model, 14, FontStyle.Bold), column, 1);
+            MessageBox.Show(this, "Broneeritavaid teenuseid praegu pole.", "Auto67");
+            return;
         }
-    }
+        var options = services.Select(item => new BookingOption(item.Id, $"{item.Name} · {item.Price:C2}")).ToList();
+        var choice = RecordEditor.Choices(options, selectedService ?? options[0].Id, nameof(BookingOption.Label), nameof(BookingOption.Id));
+        var plate = RecordEditor.TextField(20, null);
+        var date = new DateTimePicker { Format = DateTimePickerFormat.Short, MinDate = DateTime.Today, Value = DateTime.Today.AddDays(1) };
+        using var editor = new RecordEditor("Broneeri teenus", ("Teenus ja hind", choice),
+            ("Auto registreerimisnumber", plate), ("Soovitud kuupäev", date));
+        editor.SetSubmitText("Saada taotlus");
+        int bookingId = 0;
+        editor.SaveRequested += () =>
+        {
+            try
+            {
+                bookingId = registry.RequestBooking(session.Id, RecordEditor.SelectedId(choice, "Vali teenus."), plate.Text, date.Value);
+                editor.DialogResult = DialogResult.OK;
+            }
+            catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
+            {
+                editor.ShowError(ex.Message);
+            }
+            catch (Exception ex) when (ex is DbException or Microsoft.EntityFrameworkCore.DbUpdateException)
+            {
+                editor.ShowError("Taotlust ei saanud salvestada. Kontrolli ühendust.");
+            }
+        };
+        if (editor.ShowDialog(this) == DialogResult.OK)
+            MessageBox.Show(this, $"Taotlus nr {bookingId} ootab töökoja kinnitust. Seisu näed jaotises „Minu broneeringud“.", "Auto67");
+    });
+
+    private sealed record BookingOption(int Id, string Label);
 
     private Control BuildHero()
     {
@@ -123,11 +133,11 @@ internal sealed class PortalForm : Form
         var headline = WorkshopUi.Label("Autohooldus,\nmis hoiab sind teel.", 33, FontStyle.Bold);
         headline.ForeColor = Color.White;
         headline.Margin = new Padding(0, 0, 0, 16);
-        var description = WorkshopUi.Label("Tutvu teenuste hindadega ja vaata oma auto hooldusajalugu ühest kohast.", 12);
+        var description = WorkshopUi.Label("Vali teenus, saada töökojale broneeringutaotlus ja jälgi selle kinnitamist.", 12);
         description.MaximumSize = new Size(330, 0);
         description.ForeColor = Color.FromArgb(213, 230, 245);
         description.Margin = new Padding(0, 0, 0, 24);
-        var action = WorkshopUi.Button("Vaata teenuseid  ›", OpenPriceList, primary: true);
+        var action = WorkshopUi.Button("Broneeri teenus  ›", () => Book(), primary: true);
         action.MinimumSize = new Size(166, 42);
         action.Margin = Padding.Empty;
         copy.Controls.AddRange([accent, headline, description, action]);
@@ -166,7 +176,7 @@ internal sealed class PortalForm : Form
         {
             var service = services[index];
             section.Controls.Add(LinkCard(service.Name, service.Price.ToString("C2"),
-                WorkshopUi.Button("Vaata hinnakirja", OpenPriceList)), index, 0);
+                WorkshopUi.Button("Broneeri", () => Book(service.Id))), index, 0);
         }
         return section;
     }

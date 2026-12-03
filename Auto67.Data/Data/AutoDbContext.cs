@@ -17,6 +17,7 @@ public sealed class AutoDbContext : DbContext
     public DbSet<Car> Cars => Set<Car>();
     public DbSet<Service> Services => Set<Service>();
     public DbSet<CarService> CarServices => Set<CarService>();
+    public DbSet<Booking> Bookings => Set<Booking>();
     public DbSet<Account> Accounts => Set<Account>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
@@ -32,6 +33,9 @@ public sealed class AutoDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<SampleImport>().Property(item => item.Id).HasMaxLength(60);
+        modelBuilder.Entity<Booking>().Property(item => item.Price).HasPrecision(18, 2);
+        modelBuilder.Entity<Booking>().HasOne(item => item.Account).WithMany().HasForeignKey(item => item.AccountId)
+            .OnDelete(DeleteBehavior.Restrict);
         var account = modelBuilder.Entity<Account>();
         account.Property(item => item.Email).HasMaxLength(254).IsRequired();
         account.Property(item => item.DisplayName).HasMaxLength(120).IsRequired();
