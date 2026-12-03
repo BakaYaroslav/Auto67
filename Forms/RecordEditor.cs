@@ -5,6 +5,7 @@ namespace Auto67.Forms;
 internal sealed class RecordEditor : Form
 {
     private readonly Label error;
+    private readonly FlowLayoutPanel actions;
 
     internal RecordEditor(string title, params (string Caption, Control Input)[] fields)
     {
@@ -51,7 +52,7 @@ internal sealed class RecordEditor : Form
         error.Visible = false;
         layout.Controls.Add(error);
 
-        var actions = new FlowLayoutPanel
+        actions = new FlowLayoutPanel
         {
             FlowDirection = FlowDirection.RightToLeft,
             WrapContents = false,
@@ -70,6 +71,10 @@ internal sealed class RecordEditor : Form
     }
 
     internal event Action? SaveRequested;
+
+    internal void SetSubmitText(string text) => ((Button)AcceptButton!).Text = text;
+
+    internal void AddAction(string text, Action click) => actions.Controls.Add(WorkshopUi.Button(text, click));
 
     internal void ShowError(string message)
     {

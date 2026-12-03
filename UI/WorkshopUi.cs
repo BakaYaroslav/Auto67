@@ -2,12 +2,12 @@ namespace Auto67.UI;
 
 internal static class WorkshopUi
 {
-    internal static readonly Color Navy = Color.FromArgb(20, 29, 42);
-    internal static readonly Color Ink = Color.FromArgb(26, 37, 51);
+    internal static readonly Color Navy = Color.FromArgb(16, 44, 72);
+    internal static readonly Color Ink = Color.FromArgb(22, 43, 64);
     internal static readonly Color Muted = Color.FromArgb(84, 99, 116);
-    internal static readonly Color Canvas = Color.FromArgb(237, 241, 245);
+    internal static readonly Color Canvas = Color.FromArgb(239, 244, 249);
     internal static readonly Color Line = Color.FromArgb(217, 225, 233);
-    internal static readonly Color Amber = Color.FromArgb(255, 195, 72);
+    internal static readonly Color Blue = Color.FromArgb(20, 101, 165);
     internal static readonly Color Danger = Color.FromArgb(155, 44, 44);
 
     internal static Label Label(string text, float size = 10, FontStyle style = FontStyle.Regular) => new()
@@ -29,12 +29,14 @@ internal static class WorkshopUi
             Padding = new Padding(12, 0, 12, 0),
             Margin = new Padding(6, 0, 0, 0),
             FlatStyle = FlatStyle.Flat,
-            BackColor = primary ? Amber : Color.White,
-            ForeColor = Ink,
+            BackColor = primary ? Blue : Color.White,
+            ForeColor = primary ? Color.White : Ink,
             Cursor = Cursors.Hand,
             UseVisualStyleBackColor = false
         };
-        button.FlatAppearance.BorderColor = primary ? Amber : Line;
+        button.FlatAppearance.BorderColor = primary ? Blue : Line;
+        button.FlatAppearance.MouseOverBackColor = primary ? Color.FromArgb(16, 84, 138) : Canvas;
+        button.FlatAppearance.MouseDownBackColor = primary ? Navy : Line;
         button.Click += (_, _) => click();
         return button;
     }
@@ -86,7 +88,7 @@ internal static class WorkshopUi
         grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(8, 0, 0, 0);
         grid.DefaultCellStyle.ForeColor = Ink;
         grid.DefaultCellStyle.BackColor = Color.White;
-        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(255, 234, 187);
+        grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(208, 229, 248);
         grid.DefaultCellStyle.SelectionForeColor = Ink;
         grid.DefaultCellStyle.Padding = new Padding(8, 0, 4, 0);
         grid.AlternatingRowsDefaultCellStyle.BackColor = Color.FromArgb(247, 249, 251);

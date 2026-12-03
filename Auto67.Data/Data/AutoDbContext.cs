@@ -17,6 +17,7 @@ public sealed class AutoDbContext : DbContext
     public DbSet<Car> Cars => Set<Car>();
     public DbSet<Service> Services => Set<Service>();
     public DbSet<CarService> CarServices => Set<CarService>();
+    public DbSet<Account> Accounts => Set<Account>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -29,6 +30,16 @@ public sealed class AutoDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        var account = modelBuilder.Entity<Account>();
+        account.Property(item => item.Email).HasMaxLength(254).IsRequired();
+        account.Property(item => item.DisplayName).HasMaxLength(120).IsRequired();
+        account.Property(item => item.PasswordSalt).HasMaxLength(16).IsRequired();
+        account.Property(item => item.PasswordHash).HasMaxLength(32).IsRequired();
+        account.HasIndex(item => item.Email).IsUnique();
+        account.HasIndex(item => item.IsAdministrator).IsUnique().HasFilter("[IsAdministrator] = 1");
+        account.HasOne(item => item.Owner).WithMany().HasForeignKey(item => item.OwnerId)
+            .OnDelete(DeleteBehavior.SetNull);
+
         var owner = modelBuilder.Entity<Owner>();
         owner.Property(item => item.FullName).HasMaxLength(120).IsRequired();
         owner.Property(item => item.Phone).HasMaxLength(40).IsRequired();

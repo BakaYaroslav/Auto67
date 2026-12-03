@@ -67,7 +67,61 @@ Require(afterOwnerDeletion.Cars.Count == 0 && afterOwnerDeletion.Maintenance.Cou
     "Deleting the current owner cascades to cars and maintenance");
 registry.DeleteService(oilChange.Id);
 Require(registry.Read().Services.Count == 0, "Delete an unreferenced service");
-Console.WriteLine("Passed CRUD, related reads, duplicate handling, key updates and delete constraints.");
+var accounts = new AccountService(() => new AutoDbContext(options));
+Require(!accounts.HasAdministrator(), "A fresh database has no administrator");
+var client = accounts.RegisterCustomer("Kati Klient", " kati@example.test ", "555 4000", "client password 1");
+Require(!client.IsAdministrator && !accounts.HasAdministrator(), "Customer registration must not grant admin access");
+var admin = accounts.CreateAdministrator("Auto Admin", "admin@example.test", "admin password 1");
+Require(admin.IsAdministrator && accounts.HasAdministrator(), "Administrator setup after customer registration");
+ExpectRejected(() => accounts.CreateAdministrator("Another Admin", "other@example.test", "admin password 2"));
+Require(accounts.SignIn(" ADMIN@example.test ", "admin password 1") == admin, "Case-insensitive administrator sign-in");
+Require(accounts.SignIn("kati@example.test", "wrong password") is null, "Reject an invalid password");
+Require(accounts.SignIn("unknown@example.test", "client password 1") is null, "Reject an unknown account");
+ExpectRejected(() => accounts.RegisterCustomer("Duplicate", "KATI@example.test", "555 9999", "client password 1"));
+var secondClient = accounts.RegisterCustomer("Toni Klient", "toni@example.test", "555 5000", "client password 1");
+using (var context = new AutoDbContext(options))
+{
+    var customerAccounts = context.Accounts.Where(account => !account.IsAdministrator).ToList();
+    Require(customerAccounts.Count == 2, "Duplicate registration must not create additional accounts");
+    Require(customerAccounts.All(account => account.PasswordHash.Length == 32 && account.PasswordSalt.Length == 16),
+        "Persist only a password hash and salt");
+    Require(!customerAccounts[0].PasswordHash.SequenceEqual(customerAccounts[1].PasswordHash),
+        "Equal passwords must have distinct hashes");
+    context.Accounts.Add(new Auto67.Models.Account
+    {
+        Email = "SECOND-ADMIN@EXAMPLE.TEST", DisplayName = "Second administrator", IsAdministrator = true,
+        PasswordHash = customerAccounts[0].PasswordHash, PasswordSalt = customerAccounts[0].PasswordSalt
+    });
+    try
+    {
+        context.SaveChanges();
+        throw new InvalidOperationException("The database accepted a second administrator.");
+    }
+    catch (DbUpdateException)
+    {
+        // The unique filtered index also protects concurrent first-administrator setup.
+    }
+}
+
+var customerRegistry = registry.Read();
+Require(customerRegistry.Owners.Count == 2, "A failed sign-up must not create an owner");
+var kati = customerRegistry.Owners.Single(owner => owner.FullName == "Kati Klient");
+var toni = customerRegistry.Owners.Single(owner => owner.FullName == "Toni Klient");
+registry.SaveCar(null, "Honda", "Civic", "333AAA", kati.Id);
+registry.SaveCar(null, "Mazda", "3", "444BBB", toni.Id);
+registry.SaveService(null, "Rehvivahetus", 29.90m);
+var tireService = registry.ReadPriceList().Single();
+foreach (var customerCar in registry.Read().Cars)
+    registry.SaveMaintenance(null, customerCar.Id, tireService.Id, april, 12000);
+
+Require(registry.ReadCustomerHistory(client.Id).Single().Car.RegistrationNumber == "333AAA",
+    "The first customer sees only their own vehicle history");
+Require(registry.ReadCustomerHistory(secondClient.Id).Single().Car.RegistrationNumber == "444BBB",
+    "The second customer sees only their own vehicle history");
+registry.DeleteOwner(kati.Id);
+Require(registry.ReadCustomerHistory(client.Id).Count == 0 &&
+    accounts.SignIn("kati@example.test", "client password 1") == client, "Owner deletion removes history and preserves account access");
+Console.WriteLine("Passed CRUD, account setup, password validation, role separation and customer history isolation.");
 
 static void Require(bool condition, string message)
 {

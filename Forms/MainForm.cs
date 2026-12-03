@@ -20,11 +20,11 @@ internal sealed class MainForm : Form
     private readonly Label status = WorkshopUi.Label("");
     private RegistrySnapshot snapshot;
 
-    internal MainForm(AutoRegistry registry)
+    internal MainForm(AutoRegistry registry, string administratorName)
     {
         this.registry = registry;
         snapshot = registry.Read();
-        Text = "Autod ja Omanikud";
+        Text = "Auto67 · Halduspaneel";
         StartPosition = FormStartPosition.CenterScreen;
         AutoScaleMode = AutoScaleMode.Font;
         Font = new Font("Segoe UI", 10);
@@ -62,7 +62,7 @@ internal sealed class MainForm : Form
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 128));
         layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 50));
-        layout.Controls.Add(BuildHeader(), 0, 0);
+        layout.Controls.Add(BuildHeader(administratorName), 0, 0);
         layout.Controls.Add(BuildTabs(), 0, 1);
         layout.Controls.Add(BuildStatus(), 0, 2);
         Controls.Add(layout);
@@ -71,16 +71,16 @@ internal sealed class MainForm : Form
         SetStatus("Andmed on laaditud.");
     }
 
-    private Control BuildHeader()
+    private Control BuildHeader(string administratorName)
     {
         var header = new Panel
         {
             Dock = DockStyle.Fill, BackColor = WorkshopUi.Navy, Margin = Padding.Empty, Padding = new Padding(26, 17, 26, 17)
         };
-        var title = WorkshopUi.Label("Autod ja Omanikud", 28, FontStyle.Bold);
+        var title = WorkshopUi.Label("Halduspaneel", 28, FontStyle.Bold);
         title.ForeColor = Color.White;
         title.Location = new Point(26, 21);
-        var subtitle = WorkshopUi.Label("Autoteeninduse halduspaneel", 12);
+        var subtitle = WorkshopUi.Label($"Administraator · {administratorName}", 12);
         subtitle.ForeColor = Color.FromArgb(180, 193, 210);
         subtitle.Location = new Point(29, 75);
 
@@ -99,7 +99,7 @@ internal sealed class MainForm : Form
     private static Label StatValue()
     {
         var value = WorkshopUi.Label("", 20, FontStyle.Bold);
-        value.ForeColor = WorkshopUi.Amber;
+        value.ForeColor = Color.FromArgb(143, 207, 255);
         value.Location = new Point(13, 30);
         return value;
     }
@@ -109,7 +109,7 @@ internal sealed class MainForm : Form
         var card = new Panel
         {
             Size = new Size(130, 77), Margin = new Padding(8, 0, 0, 0),
-            BackColor = Color.FromArgb(35, 49, 66)
+            BackColor = Color.FromArgb(27, 62, 96)
         };
         var label = WorkshopUi.Label(text, 9);
         label.ForeColor = Color.White;
@@ -133,7 +133,7 @@ internal sealed class MainForm : Form
             e.Graphics.FillRectangle(background, e.Bounds);
             if (selected)
             {
-                using var accent = new SolidBrush(WorkshopUi.Amber);
+                using var accent = new SolidBrush(WorkshopUi.Blue);
                 e.Graphics.FillRectangle(accent, e.Bounds.Left, e.Bounds.Top, e.Bounds.Width, 3);
             }
             TextRenderer.DrawText(e.Graphics, tabs.TabPages[e.Index].Text, tabs.Font, e.Bounds,
@@ -172,9 +172,11 @@ internal sealed class MainForm : Form
         status.TextAlign = ContentAlignment.MiddleLeft;
         status.AutoEllipsis = true;
         var refresh = WorkshopUi.Button("Värskenda", () => Reload("Andmeid värskendati."));
-        refresh.Dock = DockStyle.Right;
+        var back = WorkshopUi.Button("Tagasi avalehele", Close);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Right, AutoSize = true, WrapContents = false };
+        actions.Controls.AddRange([refresh, back]);
         panel.Controls.Add(status);
-        panel.Controls.Add(refresh);
+        panel.Controls.Add(actions);
         return panel;
     }
 
@@ -206,7 +208,8 @@ internal sealed class MainForm : Form
         var brand = RecordEditor.TextField(60, item?.Brand);
         var model = RecordEditor.TextField(60, item?.Model);
         var plate = RecordEditor.TextField(20, item?.RegistrationNumber);
-        var owner = RecordEditor.Choices(snapshot.Owners, item?.OwnerId, nameof(OwnerRecord.FullName), nameof(OwnerRecord.Id));
+        var owners = snapshot.Owners.Select(person => new RegistryChoice(person.Id, $"{person.FullName} · {person.Phone}")).ToList();
+        var owner = RecordEditor.Choices(owners, item?.OwnerId, nameof(RegistryChoice.Label), nameof(RegistryChoice.Id));
         using var editor = new RecordEditor(item is null ? "Lisa auto" : "Muuda autot",
             ("Mark", brand), ("Mudel", model), ("Registreerimisnumber", plate), ("Omanik", owner));
         Edit(editor, () => registry.SaveCar(item?.Id, brand.Text, model.Text, plate.Text,
@@ -228,9 +231,9 @@ internal sealed class MainForm : Form
 
     private void EditMaintenance(CarService? item)
     {
-        var options = snapshot.Cars.Select(car => new CarChoice(car.Id,
+        var options = snapshot.Cars.Select(car => new RegistryChoice(car.Id,
             $"{car.RegistrationNumber} · {car.Brand} {car.Model}")).ToList();
-        var car = RecordEditor.Choices(options, item?.CarId, nameof(CarChoice.Label), nameof(CarChoice.Id));
+        var car = RecordEditor.Choices(options, item?.CarId, nameof(RegistryChoice.Label), nameof(RegistryChoice.Id));
         var service = RecordEditor.Choices(snapshot.Services, item?.ServiceId, nameof(Service.Name), nameof(Service.Id));
         var date = new DateTimePicker { Format = DateTimePickerFormat.Custom, CustomFormat = "dd.MM.yyyy", Value = item?.DateOfService ?? DateTime.Today };
         var mileage = new NumericUpDown { Minimum = 0, Maximum = int.MaxValue, ThousandsSeparator = true, Value = item?.Mileage ?? 0 };
@@ -324,7 +327,7 @@ internal sealed class MainForm : Form
         status.ForeColor = isError ? WorkshopUi.Danger : WorkshopUi.Muted;
     }
 
-    private sealed record CarChoice(int Id, string Label);
+    private sealed record RegistryChoice(int Id, string Label);
 
     private sealed record CarRow(Car Car)
     {

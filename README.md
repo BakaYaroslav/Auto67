@@ -23,6 +23,12 @@ Update-Database -Project Auto67.Data -StartupProject Auto67.Data
 
 Andmebaasi skeemi uuendab `Update-Database`. Kirjete lisamisel, muutmisel ja kustutamisel kutsub rakendus EF Core'i `SaveChanges()` ning laadib tabelid uuesti.
 
+## Kontod ja halduspaneel
+
+- Esimesel käivitusel vali avalehel **Loo administraator**. Loo oma parool ja rakendus avab halduspaneeli. Järgmisel korral vali **Ava halduspaneel** ning logi administraatori e-posti ja parooliga sisse.
+- **Registreeru** loob kliendikonto ja vastava omaniku kirje. Lisa halduspaneelis auto selle omaniku alla, et klient näeks auto hooldusajalugu. Olemasoleva auto saab siduda uue omanikuga auto muutmise vormil.
+- Hinnakiri on nähtav ka sisselogimata. Klient näeb ainult oma autode hooldusajalugu. Rakendus salvestab parooli asemel räsi ja juhusliku soola.
+
 ## Registrid
 
 - **Omanikud** ja **Autod** võimaldavad kirjeid lisada, muuta ja kustutada. Auto lisamisel tuleb valida omanik. Registreerimisnumber on unikaalne.
@@ -38,4 +44,4 @@ dotnet build Auto67.slnx
 dotnet run --project Tests/Autod.StorageChecks
 ```
 
-Andmekihi kontroll kasutab mälus töötavat SQLite'i ja kontrollib CRUD-i, seoseid, liitvõtme muutmist ning kustutamise reegleid.
+Andmekihi kontroll kasutab mälus töötavat SQLite'i ja kontrollib CRUD-i, seoseid, liitvõtme muutmist, kustutamise reegleid, kontode loomist ning klientide hooldusajaloo eraldatust.

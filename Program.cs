@@ -8,19 +8,21 @@ namespace Auto67;
 
 internal static class Program
 {
+    private static AutoDbContext OpenDatabase() => new();
+
     [STAThread]
     private static void Main()
     {
         CultureInfo.DefaultThreadCurrentCulture = CultureInfo.GetCultureInfo("et-EE");
         ApplicationConfiguration.Initialize();
 
-        MainForm form;
+        PortalForm form;
         try
         {
             using (var db = new AutoDbContext())
                 db.Database.Migrate();
 
-            form = new MainForm(new AutoRegistry(() => new AutoDbContext()));
+            form = new PortalForm(new AutoRegistry(OpenDatabase), new AccountService(OpenDatabase));
         }
         catch (Exception ex) when (ex is DbException or InvalidOperationException)
         {

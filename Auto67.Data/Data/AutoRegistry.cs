@@ -29,6 +29,20 @@ public sealed class AutoRegistry(Func<AutoDbContext> openContext)
                 .ToList());
     }
 
+    public List<Service> ReadPriceList()
+    {
+        using var db = openContext();
+        return db.Services.AsNoTracking().OrderBy(item => item.Name).ThenBy(item => item.Id).ToList();
+    }
+
+    public List<CarService> ReadCustomerHistory(int accountId)
+    {
+        using var db = openContext();
+        return db.CarServices.AsNoTracking().Include(item => item.Car).Include(item => item.Service)
+            .Where(item => db.Accounts.Any(account => account.Id == accountId && account.OwnerId == item.Car.OwnerId))
+            .OrderByDescending(item => item.DateOfService).ThenBy(item => item.Car.RegistrationNumber).ToList();
+    }
+
     public void SaveOwner(int? id, string fullName, string phone)
     {
         using var db = openContext();

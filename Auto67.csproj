@@ -10,6 +10,7 @@
     <DefaultItemExcludes>$(DefaultItemExcludes);Auto67.Data/**;Tests/**</DefaultItemExcludes>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="Assets/workshop.jpg" LogicalName="Auto67.WorkshopPhoto" />
     <ProjectReference Include="Auto67.Data/Auto67.Data.csproj" />
   </ItemGroup>
 </Project>
