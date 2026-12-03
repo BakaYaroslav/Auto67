@@ -47,10 +47,39 @@ internal sealed record SmtpSettings(string Host, int Port, string User, string S
             BookingStatus.Kinnitatud => "Töökoda kinnitas broneeringu.",
             _ => "Töökoda lükkas taotluse tagasi."
         };
-        using var message = new MailMessage(Sender, booking.Account.Email)
+        await SendMessage(booking.Account.Email, $"Auto67 · Broneering nr {booking.Id} · {job.Status}",
+            $"{status}\n\nTeenus: {booking.ServiceName}\nAuto: {booking.RegistrationNumber}\nKuupäev: {booking.RequestedDate:dd.MM.yyyy}\nHind: {booking.Price:F2} €", cancellation);
+    }
+
+    internal Task SendTest(CancellationToken cancellation) =>
+        SendMessage(Sender, "Auto67 · Proovikiri", "See on Auto67 SMTP seadete proovikiri.", cancellation);
+
+    internal static string DeliveryError(Exception error)
+    {
+        if (error is OperationCanceledException)
+            return "SMTP server ei vastanud 30 sekundi jooksul.";
+        if (error is SmtpException smtp)
         {
-            Subject = $"Auto67 · Broneering nr {booking.Id} · {job.Status}",
-            Body = $"{status}\n\nTeenus: {booking.ServiceName}\nAuto: {booking.RegistrationNumber}\nKuupäev: {booking.RequestedDate:dd.MM.yyyy}\nHind: {booking.Price:F2} €",
+            for (Exception? cause = smtp; cause != null; cause = cause.InnerException)
+            {
+                if (cause is System.Net.Sockets.SocketException)
+                    return "Ühendus SMTP serveriga ebaõnnestus. Kontrolli serverit ja porti.";
+                if (cause is System.Security.Authentication.AuthenticationException)
+                    return "TLS-ühenduse loomine ebaõnnestus. Kontrolli sertifikaati ja STARTTLS porti.";
+            }
+            return smtp.StatusCode == SmtpStatusCode.GeneralFailure
+                ? "SMTP-saatmine ebaõnnestus. Kontrolli STARTTLS tuge, kontot ja rakenduseparooli."
+                : $"SMTP vastus {(int)smtp.StatusCode}. Kontrolli saatja õigusi, aadresse ja autentimist.";
+        }
+        return "Kirja saatmine ebaõnnestus. Kontrolli ühendust ja e-posti seadeid.";
+    }
+
+    private async Task SendMessage(string recipient, string subject, string body, CancellationToken cancellation)
+    {
+        using var message = new MailMessage(Sender, recipient)
+        {
+            Subject = subject,
+            Body = body,
             BodyEncoding = System.Text.Encoding.UTF8,
             SubjectEncoding = System.Text.Encoding.UTF8
         };

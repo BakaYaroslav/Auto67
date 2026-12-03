@@ -89,7 +89,10 @@ internal sealed class MainForm : Form
         {
             var settings = SmtpSettings.Read();
             if (settings is null)
+            {
+                SetStatus("Broneeringukirjade saatmiseks ava E-posti seaded ja salvesta SMTP konto.");
                 return;
+            }
             var cancellation = mailShutdown.Token;
             for (var sent = 0; sent < 10 && !cancellation.IsCancellationRequested; sent++)
             {
@@ -100,13 +103,15 @@ internal sealed class MainForm : Form
                 timeout.CancelAfter(TimeSpan.FromSeconds(30));
                 await settings.Send(job, timeout.Token);
                 registry.CompleteEmail(administratorId, job.Id, job.Claim!.Value);
+                if (!IsDisposed && !Disposing)
+                    SetStatus($"SMTP server võttis broneeringu nr {job.BookingId} kirja vastu.");
             }
         }
         catch (Exception ex) when (ex is SmtpException or IOException or CryptographicException or DbException
             or OperationCanceledException or FormatException or InvalidOperationException or UnauthorizedAccessException or System.Text.Json.JsonException)
         {
             if (!IsDisposed && !Disposing)
-                SetStatus("E-posti saatmine ebaõnnestus. Kontrolli postiseadeid. Saatmist proovitakse uuesti.", isError: true);
+                SetStatus(SmtpSettings.DeliveryError(ex), isError: true);
         }
         finally { sendingMail = false; }
     }

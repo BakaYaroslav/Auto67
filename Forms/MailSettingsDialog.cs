@@ -17,7 +17,7 @@ internal static class MailSettingsDialog
         using var editor = new RecordEditor("Broneeringute e-post", ("SMTP server (STARTTLS)", host),
             ("Port", port), ("Kasutajanimi", user), ("Saatja e-post", sender),
             (previous is null ? "Rakenduseparool" : "Uus parool (tühi säilitab senise)", password));
-        editor.SaveRequested += () =>
+        SmtpSettings? ReadFields()
         {
             var server = host.Text.Trim();
             var username = user.Text.Trim();
@@ -25,7 +25,7 @@ internal static class MailSettingsDialog
                 !MailAddress.TryCreate(sender.Text.Trim(), out var address) || address.Address != sender.Text.Trim())
             {
                 editor.ShowError("Kontrolli serveri nime, kasutajanime ja saatja aadressi.");
-                return;
+                return null;
             }
             var secret = password.Text;
             if (secret.Length == 0 && previous?.Host == server && previous.User == username && previous.Port == (int)port.Value)
@@ -33,9 +33,16 @@ internal static class MailSettingsDialog
             if (secret.Length == 0)
             {
                 editor.ShowError("Sisesta selle serveri rakenduseparool.");
-                return;
+                return null;
             }
-            try { new SmtpSettings(server, (int)port.Value, username, address.Address, secret).Save(); }
+            return new SmtpSettings(server, (int)port.Value, username, address.Address, secret);
+        }
+        editor.SaveRequested += () =>
+        {
+            var settings = ReadFields();
+            if (settings is null)
+                return;
+            try { settings.Save(); }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
             {
                 editor.ShowError("Seadete turvaline salvestamine ebaõnnestus.");
@@ -43,6 +50,26 @@ internal static class MailSettingsDialog
             }
             editor.DialogResult = DialogResult.OK;
         };
+        editor.AddAction("Saada proovikiri", async () =>
+        {
+            var settings = ReadFields();
+            if (settings is null)
+                return;
+            editor.Enabled = false;
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            try
+            {
+                await settings.SendTest(timeout.Token);
+                if (!editor.IsDisposed)
+                    MessageBox.Show(editor, $"SMTP server võttis proovikirja vastu. Saaja: {settings.Sender}", "Auto67");
+            }
+            catch (Exception ex) when (ex is SmtpException or IOException or OperationCanceledException or InvalidOperationException)
+            {
+                if (!editor.IsDisposed)
+                    editor.ShowError(SmtpSettings.DeliveryError(ex));
+            }
+            finally { if (!editor.IsDisposed) editor.Enabled = true; }
+        });
         editor.ShowDialog(parent);
     }
 }
