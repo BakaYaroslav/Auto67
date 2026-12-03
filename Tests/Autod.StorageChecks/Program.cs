@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Auto67.Data;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
@@ -68,17 +69,20 @@ Require(afterOwnerDeletion.Cars.Count == 0 && afterOwnerDeletion.Maintenance.Cou
 registry.DeleteService(oilChange.Id);
 Require(registry.Read().Services.Count == 0, "Delete an unreferenced service");
 var accounts = new AccountService(() => new AutoDbContext(options));
+var customerPassword = NewTestPassword();
+var administratorPassword = NewTestPassword();
+var differentPassword = NewTestPassword();
 Require(!accounts.HasAdministrator(), "A fresh database has no administrator");
-var client = accounts.RegisterCustomer("Kati Klient", " kati@example.test ", "555 4000", "client password 1");
+var client = accounts.RegisterCustomer("Kati Klient", " kati@example.test ", "555 4000", customerPassword);
 Require(!client.IsAdministrator && !accounts.HasAdministrator(), "Customer registration must not grant admin access");
-var admin = accounts.CreateAdministrator("Auto Admin", "admin@example.test", "admin password 1");
+var admin = accounts.CreateAdministrator("Auto Admin", "admin@example.test", administratorPassword);
 Require(admin.IsAdministrator && accounts.HasAdministrator(), "Administrator setup after customer registration");
-ExpectRejected(() => accounts.CreateAdministrator("Another Admin", "other@example.test", "admin password 2"));
-Require(accounts.SignIn(" ADMIN@example.test ", "admin password 1") == admin, "Case-insensitive administrator sign-in");
-Require(accounts.SignIn("kati@example.test", "wrong password") is null, "Reject an invalid password");
-Require(accounts.SignIn("unknown@example.test", "client password 1") is null, "Reject an unknown account");
-ExpectRejected(() => accounts.RegisterCustomer("Duplicate", "KATI@example.test", "555 9999", "client password 1"));
-var secondClient = accounts.RegisterCustomer("Toni Klient", "toni@example.test", "555 5000", "client password 1");
+ExpectRejected(() => accounts.CreateAdministrator("Another Admin", "other@example.test", differentPassword));
+Require(accounts.SignIn(" ADMIN@example.test ", administratorPassword) == admin, "Case-insensitive administrator sign-in");
+Require(accounts.SignIn("kati@example.test", differentPassword) is null, "Reject an invalid password");
+Require(accounts.SignIn("unknown@example.test", customerPassword) is null, "Reject an unknown account");
+ExpectRejected(() => accounts.RegisterCustomer("Duplicate", "KATI@example.test", "555 9999", customerPassword));
+var secondClient = accounts.RegisterCustomer("Toni Klient", "toni@example.test", "555 5000", customerPassword);
 using (var context = new AutoDbContext(options))
 {
     var customerAccounts = context.Accounts.Where(account => !account.IsAdministrator).ToList();
@@ -120,8 +124,10 @@ Require(registry.ReadCustomerHistory(secondClient.Id).Single().Car.RegistrationN
     "The second customer sees only their own vehicle history");
 registry.DeleteOwner(kati.Id);
 Require(registry.ReadCustomerHistory(client.Id).Count == 0 &&
-    accounts.SignIn("kati@example.test", "client password 1") == client, "Owner deletion removes history and preserves account access");
+    accounts.SignIn("kati@example.test", customerPassword) == client, "Owner deletion removes history and preserves account access");
 Console.WriteLine("Passed CRUD, account setup, password validation, role separation and customer history isolation.");
+
+static string NewTestPassword() => Convert.ToHexString(RandomNumberGenerator.GetBytes(18));
 
 static void Require(bool condition, string message)
 {
